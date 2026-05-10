@@ -1,0 +1,55 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>main.ico</ApplicationIcon>
+
+    <!-- ▼ ここから下がアセンブリ情報 ▼ -->
+    <Product>Hyoi</Product>
+    <AssemblyTitle>Hyoi</AssemblyTitle>
+    <Description>A floating shelf for Windows that holds your dragged files, images, and text until you're ready to drop them.</Description>
+    <Company>HiBARA Software, LLC</Company>
+    <Authors>M.Hibara</Authors>
+    <Copyright>Copyright © 2026 HiBARA Software, LLC</Copyright>
+    <Trademark></Trademark>
+    <NeutralLanguage>ja-JP</NeutralLanguage>
+
+    <!-- バージョン関係（3つの役割を区別） -->
+    <Version>1.0.0.0</Version>                       <!-- NuGet/InformationalVersion の元 -->
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>     <!-- ランタイムが見るバージョン -->
+    <FileVersion>1.0.0.0</FileVersion>             <!-- exeのプロパティに出るファイルVer -->
+    <InformationalVersion>1.0.0.0</InformationalVersion> <!-- 任意の文字列(例: 1.0.0-beta+sha.abc) -->
+        
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <!-- リポジトリ直下の images\ にあるバージョン情報用 PNG を取り込む。
+         物理パスは ..\images\* のまま、リソース URI 上は /Assets/<filename> に揃える
+         （Link で別名を付けることで avares://Hyoi/Assets/main-icon_64x64.png 等として参照可能になる）。 -->
+    <AvaloniaResource Include="..\images\main-icon_64x64.png">
+      <Link>Assets\main-icon_64x64.png</Link>
+    </AvaloniaResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="main.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.13" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.13" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.13" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.13" />
+    <PackageReference Include="Avalonia.Diagnostics" Version="11.3.13">
+      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.1" />
+    <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
+  </ItemGroup>
+</Project>

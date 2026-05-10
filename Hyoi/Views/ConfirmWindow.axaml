@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="using:Hyoi.Resources"
+        x:Class="Hyoi.Views.ConfirmWindow"
+        Icon="/Assets/hyoi.ico"
+        Width="420"
+        WindowStartupLocation="CenterScreen"
+        CanResize="False"
+        ShowInTaskbar="False"
+        SizeToContent="Height">
+  <!-- 汎用の確認ダイアログ。
+       メッセージ／補足／確認ボタンのラベルを呼び出し側から差し替える前提。
+       Cancel ボタンは IsDefault + IsCancel を両方持たせて、Enter / Esc を Cancel に倒す
+       （破壊的操作のため、デフォルトはキャンセル側）。 -->
+  <Grid Margin="20" RowDefinitions="Auto,Auto,Auto">
+    <TextBlock Grid.Row="0"
+               Name="MessageText"
+               FontSize="14"
+               TextWrapping="Wrap"/>
+
+    <TextBlock Grid.Row="1"
+               Name="NoteText"
+               Margin="0,12,0,0"
+               FontSize="12"
+               Opacity="0.7"
+               TextWrapping="Wrap"/>
+
+    <StackPanel Grid.Row="2"
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                Spacing="8"
+                Margin="0,20,0,0">
+      <Button Name="ConfirmBtn"
+              MinWidth="80"
+              Click="OnConfirmClicked"/>
+      <Button Name="CancelBtn"
+              MinWidth="80"
+              Content="{x:Static res:AppResources.ButtonCancel}"
+              IsDefault="True"
+              IsCancel="True"
+              Click="OnCancelClicked"/>
+    </StackPanel>
+  </Grid>
+</Window>

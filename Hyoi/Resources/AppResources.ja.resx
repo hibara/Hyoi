@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="MenuHide" xml:space="preserve">
+    <value>Hyoiを非表示にする</value>
+  </data>
+  <data name="MenuAbout" xml:space="preserve">
+    <value>Hyoiについて...</value>
+  </data>
+  <data name="MenuPreferences" xml:space="preserve">
+    <value>環境設定...</value>
+  </data>
+  <data name="MenuExit" xml:space="preserve">
+    <value>Hyoiを終了する</value>
+  </data>
+
+  <data name="TooltipHideShelf" xml:space="preserve">
+    <value>非表示にします（終了はトレイから）</value>
+  </data>
+  <data name="TooltipRemoveItem" xml:space="preserve">
+    <value>シェルフから削除</value>
+  </data>
+  <data name="TooltipMenu" xml:space="preserve">
+    <value>メニュー</value>
+  </data>
+
+  <data name="PlaceholderDropHere" xml:space="preserve">
+    <value>ドロップ</value>
+  </data>
+
+  <data name="AboutTitle" xml:space="preserve">
+    <value>Hyoi について</value>
+  </data>
+  <data name="AboutTagline" xml:space="preserve">
+    <value>Avalonia 版 Yoink 風シェルフアプリ</value>
+  </data>
+  <data name="AboutVersionPrefix" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="ButtonOk" xml:space="preserve">
+    <value>OK</value>
+  </data>
+
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Hyoi 設定</value>
+  </data>
+  <data name="SettingsHeading" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="SettingsPlaceholder" xml:space="preserve">
+    <value>（設定項目は順次追加していきます）</value>
+  </data>
+  <data name="ButtonClose" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
+
+  <data name="SettingsSectionGeneral" xml:space="preserve">
+    <value>全般</value>
+  </data>
+  <data name="SettingsRunAtLogin" xml:space="preserve">
+    <value>ログイン時に Hyoi を起動</value>
+  </data>
+  <data name="SettingsShowTrayIcon" xml:space="preserve">
+    <value>タスクトレイにアイコンを表示</value>
+  </data>
+  <data name="SettingsShowTrayIconNote" xml:space="preserve">
+    <value>OFF にするとタスクバーに最小化表示されます。</value>
+  </data>
+
+  <data name="SettingsSectionBehavior" xml:space="preserve">
+    <value>振る舞い</value>
+  </data>
+  <data name="SettingsGroupMultipleFiles" xml:space="preserve">
+    <value>複数のファイルを Hyoi のスタックにまとめる</value>
+  </data>
+  <data name="SettingsShelfTiming" xml:space="preserve">
+    <value>シェルフの表示タイミング</value>
+  </data>
+  <data name="ShelfTimingOnDragStart" xml:space="preserve">
+    <value>ドラッグ開始時にすぐ表示</value>
+  </data>
+  <data name="ShelfTimingOnProximity" xml:space="preserve">
+    <value>カーソルが近づいたら表示</value>
+  </data>
+  <data name="ShelfTimingFollowCursor" xml:space="preserve">
+    <value>カーソル位置に表示</value>
+  </data>
+
+  <data name="MenuClearShelf" xml:space="preserve">
+    <value>シェルフを空にする</value>
+  </data>
+  <data name="ConfirmClearShelfMessage" xml:space="preserve">
+    <value>シェルフ上のすべての項目を削除しますか？</value>
+  </data>
+  <data name="ConfirmClearShelfNote" xml:space="preserve">
+    <value>Hyoi がテンポラリとして追加した項目は、実体ファイルも削除されます。</value>
+  </data>
+  <data name="ButtonCancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="ButtonEmpty" xml:space="preserve">
+    <value>空にする</value>
+  </data>
+
+  <data name="SettingsSectionAppearance" xml:space="preserve">
+    <value>外観</value>
+  </data>
+  <data name="SettingsTheme" xml:space="preserve">
+    <value>テーマ</value>
+  </data>
+  <data name="ThemeAuto" xml:space="preserve">
+    <value>システム設定に従う</value>
+  </data>
+  <data name="ThemeLight" xml:space="preserve">
+    <value>ライト</value>
+  </data>
+  <data name="ThemeDark" xml:space="preserve">
+    <value>ダーク</value>
+  </data>
+
+  <data name="LanguageAuto" xml:space="preserve">
+    <value>自動</value>
+  </data>
+  <data name="ConfirmLanguageRestartMessage" xml:space="preserve">
+    <value>新しい言語を適用するために Hyoi を再起動しますか？</value>
+  </data>
+  <data name="ConfirmLanguageRestartNote" xml:space="preserve">
+    <value>シェルフ上の項目は保持されます。</value>
+  </data>
+  <data name="ButtonRestart" xml:space="preserve">
+    <value>再起動</value>
+  </data>
+</root>

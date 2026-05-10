@@ -1,0 +1,63 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="using:Hyoi.Resources"
+        x:Class="Hyoi.Views.AboutWindow"
+        Icon="/Assets/hyoi.ico"
+        Title="{x:Static res:AppResources.AboutTitle}"
+        Width="420" Height="220"
+        WindowStartupLocation="CenterScreen"
+        CanResize="False"
+        ShowInTaskbar="False">
+
+  <!-- レイアウト：左にアイコン／右に製品名・ver・コピーライト・URL／最下段に OK。
+       表示テキストはすべてアセンブリ属性（Product / FileVersion / Copyright）から取得し、
+       csproj 側の更新だけで反映されるようにしている（ハードコード回避）。 -->
+  <Grid Margin="20" RowDefinitions="*,Auto" ColumnDefinitions="Auto,*">
+
+    <!-- 左カラム：アプリアイコン（.ico を縮小するとリサンプリングで荒れるため専用 PNG を使用） -->
+    <Image Grid.Row="0" Grid.Column="0"
+           Source="avares://Hyoi/Assets/main-icon_64x64.png"
+           Width="64" Height="64"
+           VerticalAlignment="Top"
+           Margin="0,0,16,0"
+           RenderOptions.BitmapInterpolationMode="HighQuality"/>
+
+    <!-- 右カラム：製品名・バージョン・コピーライト・URL -->
+    <StackPanel Grid.Row="0" Grid.Column="1"
+                VerticalAlignment="Top"
+                Spacing="2">
+      <!-- 製品名（アセンブリ <Product /> から） -->
+      <TextBlock Name="ProductLabel"
+                 FontSize="22"
+                 FontWeight="SemiBold"/>
+
+      <!-- バージョン（アセンブリ <FileVersion /> から） -->
+      <TextBlock Name="VersionLabel"
+                 FontSize="12"
+                 Foreground="#808080"
+                 Margin="0,0,0,12"/>
+
+      <!-- コピーライト（アセンブリ <Copyright /> から） -->
+      <TextBlock Name="CopyrightLabel"
+                 FontSize="12"
+                 Foreground="#A0A0A0"/>
+
+      <!-- 製品 URL（クリックでブラウザ起動）。
+           Hyperlink 風のスタイルにし、Pointer 押下で OnUrlPressed を発火する。 -->
+      <TextBlock Name="UrlLabel"
+                 FontSize="12"
+                 Foreground="#3B82F6"
+                 Cursor="Hand"
+                 PointerPressed="OnUrlPressed"/>
+    </StackPanel>
+
+    <!-- 最下段：OK ボタン（Enter で確定できるよう IsDefault） -->
+    <Button Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+            Content="{x:Static res:AppResources.ButtonOk}"
+            MinWidth="80"
+            HorizontalAlignment="Right"
+            Margin="0,12,0,0"
+            IsDefault="True"
+            Click="OnOkClicked"/>
+  </Grid>
+</Window>

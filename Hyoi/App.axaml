@@ -1,0 +1,69 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Hyoi.App"
+             xmlns:local="using:Hyoi"
+             xmlns:res="using:Hyoi.Resources"
+             RequestedThemeVariant="Default">
+    <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+
+    <Application.DataTemplates>
+        <local:ViewLocator/>
+    </Application.DataTemplates>
+  
+    <Application.Styles>
+        <FluentTheme />
+    </Application.Styles>
+
+    <TrayIcon.Icons>
+        <TrayIcons>
+            <TrayIcon Icon="/Assets/hyoi.ico"
+                      ToolTipText="Hyoi"
+                      Clicked="OnTrayIconClicked">
+                <TrayIcon.Menu>
+                    <NativeMenu>
+                        <!-- シェルフ右上／左上のメニュー（MainWindow.axaml）と同じ内容に揃える。
+                             どちらから操作しても同じ動作になるよう、振る舞いを App 側に集約する。 -->
+                        <NativeMenuItem Header="{x:Static res:AppResources.MenuHide}"
+                                        Click="OnTrayHideClicked"/>
+                        <NativeMenuItemSeparator/>
+                        <NativeMenuItem Header="{x:Static res:AppResources.MenuClearShelf}"
+                                        Click="OnTrayClearShelfClicked"/>
+                        <NativeMenuItemSeparator/>
+                        <!-- Language サブメニュー：UI 言語の切替。
+                             ヘッダー "Language" は両言語共通（探しやすさ優先・国際慣習）。
+                             "日本語" / "English" は自言語表記で固定、"Auto/自動" のみローカライズ。
+                             各項目は CommandParameter で LanguageMode を識別、IsChecked は
+                             RefreshTrayLanguageChecks() が _settings.Language に合わせて更新する。 -->
+                        <NativeMenuItem Header="Language"
+                                        CommandParameter="LanguageRoot">
+                            <NativeMenuItem.Menu>
+                                <NativeMenu>
+                                    <NativeMenuItem Header="{x:Static res:AppResources.LanguageAuto}"
+                                                    CommandParameter="Auto"
+                                                    ToggleType="Radio"
+                                                    Click="OnTrayLanguageClicked"/>
+                                    <NativeMenuItem Header="日本語"
+                                                    CommandParameter="Japanese"
+                                                    ToggleType="Radio"
+                                                    Click="OnTrayLanguageClicked"/>
+                                    <NativeMenuItem Header="English"
+                                                    CommandParameter="English"
+                                                    ToggleType="Radio"
+                                                    Click="OnTrayLanguageClicked"/>
+                                </NativeMenu>
+                            </NativeMenuItem.Menu>
+                        </NativeMenuItem>
+                        <NativeMenuItemSeparator/>
+                        <NativeMenuItem Header="{x:Static res:AppResources.MenuAbout}"
+                                        Click="OnTrayAboutClicked"/>
+                        <NativeMenuItem Header="{x:Static res:AppResources.MenuPreferences}"
+                                        Click="OnTrayPreferencesClicked"/>
+                        <NativeMenuItemSeparator/>
+                        <NativeMenuItem Header="{x:Static res:AppResources.MenuExit}"
+                                        Click="OnTrayExitClicked"/>
+                    </NativeMenu>
+                </TrayIcon.Menu>
+            </TrayIcon>
+        </TrayIcons>
+    </TrayIcon.Icons>
+</Application>

@@ -1,0 +1,540 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Hyoi.ViewModels"
+        xmlns:res="using:Hyoi.Resources"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="110" d:DesignHeight="270"
+        x:Class="Hyoi.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Icon="/Assets/hyoi.ico"
+        Title="Hyoi"
+        Width="110" Height="270"
+        WindowStartupLocation="Manual"
+        Topmost="True"
+        SystemDecorations="None"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        TransparencyLevelHint="AcrylicBlur,Blur,Transparent"
+        Background="Transparent"
+        DragDrop.AllowDrop="True">
+
+    <Design.DataContext>
+        <vm:MainWindowViewModel/>
+    </Design.DataContext>
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <!-- テーマブラシ：ResourceDictionary.ThemeDictionaries に Light/Dark を併記しておくと、
+                 Application.RequestedThemeVariant の切替で {DynamicResource ...} 参照が一斉に
+                 解決し直される。再起動不要で全ウィンドウに波及する Avalonia 11 の仕組み。
+                 キー名と既定値は docs（hyoi-decisions.md のカラーパレット表）と一致させること。-->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="ShelfBg" Color="#A0202020"/>
+                    <SolidColorBrush x:Key="ShelfBgActive" Color="#C0202020"/>
+                    <SolidColorBrush x:Key="ShelfBorderActive" Color="#A0FFFFFF"/>
+                    <SolidColorBrush x:Key="ItemHoverBg" Color="#25FFFFFF"/>
+                    <SolidColorBrush x:Key="TextPrimary" Color="#F0F0F0"/>
+                    <SolidColorBrush x:Key="TextSecondary" Color="#A0A0A0"/>
+                    <SolidColorBrush x:Key="IconFg" Color="#C0C0C0"/>
+                    <SolidColorBrush x:Key="IconFgHover" Color="White"/>
+                    <SolidColorBrush x:Key="IconFgPressed" Color="#E0E0E0"/>
+                    <SolidColorBrush x:Key="RemoveBtnBg" Color="#C0202020"/>
+                    <SolidColorBrush x:Key="RemoveBtnFg" Color="White"/>
+                    <SolidColorBrush x:Key="ScrollThumb" Color="#70FFFFFF"/>
+                    <SolidColorBrush x:Key="ScrollThumbHover" Color="#A0FFFFFF"/>
+                    <SolidColorBrush x:Key="ScrollThumbPressed" Color="#D0FFFFFF"/>
+                    <SolidColorBrush x:Key="GroupSheet1Bg" Color="#F0FAFAFA"/>
+                    <SolidColorBrush x:Key="GroupSheet2Bg" Color="#E0F4F4F4"/>
+                    <SolidColorBrush x:Key="GroupSheetBorder" Color="#80606060"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="ShelfBg" Color="#C0F0F0F0"/>
+                    <SolidColorBrush x:Key="ShelfBgActive" Color="#E0F0F0F0"/>
+                    <SolidColorBrush x:Key="ShelfBorderActive" Color="#A0303030"/>
+                    <SolidColorBrush x:Key="ItemHoverBg" Color="#25000000"/>
+                    <SolidColorBrush x:Key="TextPrimary" Color="#202020"/>
+                    <SolidColorBrush x:Key="TextSecondary" Color="#606060"/>
+                    <SolidColorBrush x:Key="IconFg" Color="#404040"/>
+                    <SolidColorBrush x:Key="IconFgHover" Color="Black"/>
+                    <SolidColorBrush x:Key="IconFgPressed" Color="#202020"/>
+                    <SolidColorBrush x:Key="RemoveBtnBg" Color="#80FFFFFF"/>
+                    <SolidColorBrush x:Key="RemoveBtnFg" Color="#202020"/>
+                    <SolidColorBrush x:Key="ScrollThumb" Color="#70202020"/>
+                    <SolidColorBrush x:Key="ScrollThumbHover" Color="#A0202020"/>
+                    <SolidColorBrush x:Key="ScrollThumbPressed" Color="#D0202020"/>
+                    <SolidColorBrush x:Key="GroupSheet1Bg" Color="#F0E0E0E0"/>
+                    <SolidColorBrush x:Key="GroupSheet2Bg" Color="#E0D0D0D0"/>
+                    <SolidColorBrush x:Key="GroupSheetBorder" Color="#80606060"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- メニュー（〇に三点リーダ）アイコン。Yoink 風。24x24 viewBox。
+                 EvenOdd 塗りで「リング外周」と「内部 3 つの点」を一発の Path で表現する：
+                   1) 外円（半径 10.5）
+                   2) 内円（半径 9） → 1) と重なって「リング部分」が偶数→塗りなし扱いを反転して塗られる
+                   3) 中央の点（中心 (12,12)、半径 1.5）
+                   4) 左右の点（中心 (7.5,12) と (16.5,12)、半径 1.5）
+                 サイズは Stretch=Uniform で呼び出し側の Width/Height に追従。 -->
+            <StreamGeometry x:Key="MenuGeometry">F0 M12,1.5 A10.5,10.5 0 1,0 12,22.5 A10.5,10.5 0 1,0 12,1.5 Z M12,3 A9,9 0 1,1 12,21 A9,9 0 1,1 12,3 Z M6,12 A1.5,1.5 0 1,0 9,12 A1.5,1.5 0 1,0 6,12 Z M10.5,12 A1.5,1.5 0 1,0 13.5,12 A1.5,1.5 0 1,0 10.5,12 Z M15,12 A1.5,1.5 0 1,0 18,12 A1.5,1.5 0 1,0 15,12 Z</StreamGeometry>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Border Name="DropZone"
+            Background="{DynamicResource ShelfBg}"
+            CornerRadius="10"
+            Padding="6,6,0,6"
+            BorderThickness="1"
+            BorderBrush="Transparent"
+            PointerPressed="OnHeaderPointerPressed">
+
+        <Border.Styles>
+            <!-- ファイルドラッグ受信中：枠を強調 -->
+            <Style Selector="Border#DropZone.dragging">
+                <Setter Property="BorderBrush" Value="{DynamicResource ShelfBorderActive}"/>
+                <Setter Property="Background" Value="{DynamicResource ShelfBgActive}"/>
+            </Style>
+
+            <!-- 各項目：ホバー時のみ薄い背景を出す -->
+            <Style Selector="Border.shelfItem">
+                <Setter Property="Background" Value="Transparent"/>
+            </Style>
+            <Style Selector="Border.shelfItem:pointerover">
+                <Setter Property="Background" Value="{DynamicResource ItemHoverBg}"/>
+            </Style>
+
+            <!-- 削除ボタン：項目ホバー時のみ表示 -->
+            <Style Selector="Border.shelfItem Button.removeBtn">
+                <Setter Property="Opacity" Value="0"/>
+            </Style>
+            <Style Selector="Border.shelfItem:pointerover Button.removeBtn">
+                <Setter Property="Opacity" Value="1"/>
+            </Style>
+
+            <!-- ScrollBar 完全独自化（縦） -->
+            <Style Selector="ScrollBar:vertical">
+                <Setter Property="Width" Value="8"/>
+                <Setter Property="MinWidth" Value="8"/>
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Grid Background="Transparent">
+                            <Track Minimum="{TemplateBinding Minimum}"
+                                   Maximum="{TemplateBinding Maximum}"
+                                   Value="{TemplateBinding Value, Mode=TwoWay}"
+                                   ViewportSize="{TemplateBinding ViewportSize}"
+                                   Orientation="Vertical"
+                                   IsDirectionReversed="True">
+                                <Track.DecreaseButton>
+                                    <RepeatButton Name="PART_PageUpButton"
+                                                  Classes="hyoiTrackBtn"
+                                                  Focusable="False"/>
+                                </Track.DecreaseButton>
+                                <Track.IncreaseButton>
+                                    <RepeatButton Name="PART_PageDownButton"
+                                                  Classes="hyoiTrackBtn"
+                                                  Focusable="False"/>
+                                </Track.IncreaseButton>
+                                <Thumb MinHeight="20"
+                                       Background="{DynamicResource ScrollThumb}">
+                                    <Thumb.Template>
+                                        <ControlTemplate>
+                                            <Border Background="{TemplateBinding Background}"
+                                                    Margin="2,0"
+                                                    CornerRadius="2"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+
+            <Style Selector="ScrollBar:vertical /template/ Thumb:pointerover">
+                <Setter Property="Background" Value="{DynamicResource ScrollThumbHover}"/>
+            </Style>
+            <Style Selector="ScrollBar:vertical /template/ Thumb:pressed">
+                <Setter Property="Background" Value="{DynamicResource ScrollThumbPressed}"/>
+            </Style>
+
+            <Style Selector="ScrollBar:vertical RepeatButton.hyoiTrackBtn">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+
+            <!-- ScrollBar 完全独自化（横）：横向きシェルフ用 -->
+            <Style Selector="ScrollBar:horizontal">
+                <Setter Property="Height" Value="8"/>
+                <Setter Property="MinHeight" Value="8"/>
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Grid Background="Transparent">
+                            <Track Minimum="{TemplateBinding Minimum}"
+                                   Maximum="{TemplateBinding Maximum}"
+                                   Value="{TemplateBinding Value, Mode=TwoWay}"
+                                   ViewportSize="{TemplateBinding ViewportSize}"
+                                   Orientation="Horizontal">
+                                <Track.DecreaseButton>
+                                    <RepeatButton Name="PART_PageUpButton"
+                                                  Classes="hyoiTrackBtn"
+                                                  Focusable="False"/>
+                                </Track.DecreaseButton>
+                                <Track.IncreaseButton>
+                                    <RepeatButton Name="PART_PageDownButton"
+                                                  Classes="hyoiTrackBtn"
+                                                  Focusable="False"/>
+                                </Track.IncreaseButton>
+                                <Thumb MinWidth="20"
+                                       Background="{DynamicResource ScrollThumb}">
+                                    <Thumb.Template>
+                                        <ControlTemplate>
+                                            <Border Background="{TemplateBinding Background}"
+                                                    Margin="0,2"
+                                                    CornerRadius="2"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+
+            <Style Selector="ScrollBar:horizontal /template/ Thumb:pointerover">
+                <Setter Property="Background" Value="{DynamicResource ScrollThumbHover}"/>
+            </Style>
+            <Style Selector="ScrollBar:horizontal /template/ Thumb:pressed">
+                <Setter Property="Background" Value="{DynamicResource ScrollThumbPressed}"/>
+            </Style>
+
+            <Style Selector="ScrollBar:horizontal RepeatButton.hyoiTrackBtn">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+        </Border.Styles>
+
+        <Grid RowDefinitions="Auto,*,Auto">
+
+            <!-- 極薄ヘッダー：✕ボタン置き場。
+                 ウィンドウ移動は DropZone 全体で受けるので、ここで PointerPressed は登録しない。 -->
+            <Grid Grid.Row="0"
+                  Name="HeaderArea"
+                  Margin="0,0,6,0"
+                  Height="14"
+                  Background="Transparent">
+                <Grid.Styles>
+                    <Style Selector="Grid#HeaderArea Button.closeBtn">
+                        <Setter Property="Opacity" Value="0"/>
+                    </Style>
+                    <Style Selector="Grid#HeaderArea:pointerover Button.closeBtn">
+                        <Setter Property="Opacity" Value="1"/>
+                    </Style>
+                    <!-- 横向き時のみヘッダーに出す歯車：✕ と同じ hover-reveal で揃える -->
+                    <Style Selector="Grid#HeaderArea Button.settingsBtn">
+                        <Setter Property="Opacity" Value="0"/>
+                    </Style>
+                    <Style Selector="Grid#HeaderArea:pointerover Button.settingsBtn">
+                        <Setter Property="Opacity" Value="1"/>
+                    </Style>
+                </Grid.Styles>
+
+                <!-- 横向き時のみ表示するメニューボタン。✕ と離してヘッダー左上に置く
+                     （右上は ✕ 専用のままにして、視覚的衝突を避ける）。
+                     Click ではなく Button.Flyout で MenuFlyout を開く。 -->
+                <Button Classes="settingsBtn"
+                        Width="14" Height="14"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Margin="6,0,0,0"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        IsVisible="{Binding IsHorizontal}"
+                        ToolTip.Tip="{x:Static res:AppResources.TooltipMenu}">
+                    <Path Width="11" Height="11"
+                          Stretch="Uniform"
+                          Fill="{DynamicResource IconFg}"
+                          Data="{StaticResource MenuGeometry}"/>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="Bottom">
+                            <MenuItem Header="{x:Static res:AppResources.MenuHide}" Click="OnMenuHideClicked"/>
+                            <Separator/>
+                            <MenuItem Header="{x:Static res:AppResources.MenuClearShelf}" Click="OnMenuClearShelfClicked"/>
+                            <Separator/>
+                            <!-- Language サブメニュー：ヘッダー "Language" は日英共通リテラル。
+                                 開く度に SubmenuOpened ハンドラが現在値を IsChecked に反映する。
+                                 各項目の Tag は LanguageMode の名前文字列で、Click ハンドラが
+                                 Enum.TryParse で識別する。 -->
+                            <MenuItem Header="Language" SubmenuOpened="OnShelfLanguageMenuOpened">
+                                <MenuItem Header="{x:Static res:AppResources.LanguageAuto}"
+                                          Tag="Auto"
+                                          ToggleType="Radio"
+                                          Click="OnMenuLanguageClicked"/>
+                                <MenuItem Header="日本語"
+                                          Tag="Japanese"
+                                          ToggleType="Radio"
+                                          Click="OnMenuLanguageClicked"/>
+                                <MenuItem Header="English"
+                                          Tag="English"
+                                          ToggleType="Radio"
+                                          Click="OnMenuLanguageClicked"/>
+                            </MenuItem>
+                            <Separator/>
+                            <MenuItem Header="{x:Static res:AppResources.MenuAbout}" Click="OnMenuAboutClicked"/>
+                            <MenuItem Header="{x:Static res:AppResources.MenuPreferences}" Click="OnMenuPreferencesClicked"/>
+                            <Separator/>
+                            <MenuItem Header="{x:Static res:AppResources.MenuExit}" Click="OnMenuExitClicked"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <Button.Styles>
+                        <Style Selector="Button.settingsBtn:pointerover /template/ ContentPresenter">
+                            <Setter Property="Background" Value="Transparent"/>
+                        </Style>
+                        <Style Selector="Button.settingsBtn:pointerover Path">
+                            <Setter Property="Fill" Value="{DynamicResource IconFgHover}"/>
+                        </Style>
+                        <Style Selector="Button.settingsBtn:pressed /template/ ContentPresenter">
+                            <Setter Property="Background" Value="Transparent"/>
+                        </Style>
+                        <Style Selector="Button.settingsBtn:pressed Path">
+                            <Setter Property="Fill" Value="{DynamicResource IconFgPressed}"/>
+                        </Style>
+                    </Button.Styles>
+                </Button>
+                <!--
+                    本体の✕：赤背景なし。ホバー時は文字色だけ白へ寄せて少し明るく。
+                    各ファイルの✕（removeBtn）とは別物として、控えめに振る舞う。
+                -->
+                <Button Classes="closeBtn"
+                        Content="✕"
+                        Width="14" Height="14"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Padding="0"
+                        Foreground="{DynamicResource IconFg}"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        FontSize="9"
+                        VerticalContentAlignment="Center"
+                        HorizontalContentAlignment="Center"
+                        Click="OnCloseButtonClicked"
+                        ToolTip.Tip="{x:Static res:AppResources.TooltipHideShelf}">
+                    <Button.Styles>
+                        <!-- ホバー：背景は透明のまま、文字だけ強調色へ -->
+                        <Style Selector="Button.closeBtn:pointerover /template/ ContentPresenter">
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="TextElement.Foreground" Value="{DynamicResource IconFgHover}"/>
+                        </Style>
+                        <!-- 押下時も背景透明のまま -->
+                        <Style Selector="Button.closeBtn:pressed /template/ ContentPresenter">
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="TextElement.Foreground" Value="{DynamicResource IconFgPressed}"/>
+                        </Style>
+                    </Button.Styles>
+                </Button>
+            </Grid>
+
+            <!-- アイテム表示エリア -->
+            <Grid Grid.Row="1">
+                <!-- 空時のプレースホルダー -->
+                <TextBlock Text="{x:Static res:AppResources.PlaceholderDropHere}"
+                           Margin="0,0,6,0"
+                           Foreground="{DynamicResource TextSecondary}"
+                           FontSize="10"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding !Items.Count}"/>
+
+                <ScrollViewer x:Name="ItemsScroller"
+                              HorizontalScrollBarVisibility="{Binding HorizontalScroll}"
+                              VerticalScrollBarVisibility="{Binding VerticalScroll}"
+                              AllowAutoHide="False">
+                    <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="{Binding ItemsOrientation}"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <!-- Width を固定値にしておくと、縦向きでは StackPanel の幅にちょうど収まり、
+                                     横向きではファイル名の長さに引きずられて項目幅が伸びるのを防げる。
+                                     94 = VerticalSize.W(110) - DropZone padding(6) - Margin(2+8) -->
+                                <Border Classes="shelfItem"
+                                        Width="94"
+                                        CornerRadius="4"
+                                        Padding="4"
+                                        Margin="2,2,8,2"
+                                        Cursor="Hand"
+                                        PointerPressed="OnItemPointerPressed"
+                                        PointerMoved="OnItemPointerMoved"
+                                        PointerReleased="OnItemPointerReleased">
+                                    <Grid RowDefinitions="48,Auto">
+                                        <!-- アイコン領域：グループ項目のときは背面に「無地のシート」を 2 枚重ねて
+                                             ファイルが束ねられている表現を出す。最前面はプライマリアイコン。 -->
+                                        <Grid Grid.Row="0"
+                                              Width="48" Height="48"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center">
+                                            <!-- 背面 2 枚目（一番奥、最も右下にずれる） -->
+                                            <Border Width="40" Height="40"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Top"
+                                                    Margin="8,8,0,0"
+                                                    Background="{DynamicResource GroupSheet2Bg}"
+                                                    BorderBrush="{DynamicResource GroupSheetBorder}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="2"
+                                                    IsVisible="{Binding IsGroup}"/>
+                                            <!-- 背面 1 枚目（中間） -->
+                                            <Border Width="40" Height="40"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Top"
+                                                    Margin="4,4,0,0"
+                                                    Background="{DynamicResource GroupSheet1Bg}"
+                                                    BorderBrush="{DynamicResource GroupSheetBorder}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="2"
+                                                    IsVisible="{Binding IsGroup}"/>
+                                            <!-- 最前面：プライマリのアイコン -->
+                                            <Image Source="{Binding Icon}"
+                                                   Width="48" Height="48"
+                                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                        </Grid>
+
+                                        <TextBlock Grid.Row="1"
+                                                   Text="{Binding DisplayName}"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   FontSize="10"
+                                                   TextAlignment="Center"
+                                                   TextWrapping="Wrap"
+                                                   MaxLines="2"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Margin="0,2,0,0"/>
+
+                                        <!-- 各ファイルの✕：hover で赤背景は両テーマ共通 -->
+                                        <Button Grid.Row="0"
+                                                Classes="removeBtn"
+                                                Content="✕"
+                                                Width="16" Height="16"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                Margin="0,2,2,0"
+                                                Padding="0"
+                                                Foreground="{DynamicResource RemoveBtnFg}"
+                                                Background="{DynamicResource RemoveBtnBg}"
+                                                BorderThickness="0"
+                                                FontSize="9"
+                                                VerticalContentAlignment="Center"
+                                                HorizontalContentAlignment="Center"
+                                                Click="OnRemoveItemClicked"
+                                                ToolTip.Tip="{x:Static res:AppResources.TooltipRemoveItem}">
+                                            <Button.Styles>
+                                                <Style Selector="Button:pointerover /template/ ContentPresenter">
+                                                    <Setter Property="Background" Value="#E0FF0000"/>
+                                                    <Setter Property="TextElement.Foreground" Value="White"/>
+                                                </Style>
+                                            </Button.Styles>
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- フッター：縦向き時のみ右下に歯車を出す。横向き時は IsVisible=false で
+                 行ごと潰す（行幅 0、レイアウトに影響しない）。
+                 hover-reveal は HeaderArea と同じ要領（FooterArea 全体に乗せたら出る）。 -->
+            <Grid Grid.Row="2"
+                  Name="FooterArea"
+                  Margin="0,0,6,0"
+                  Height="14"
+                  Background="Transparent"
+                  IsVisible="{Binding !IsHorizontal}">
+                <Grid.Styles>
+                    <Style Selector="Grid#FooterArea Button.settingsBtn">
+                        <Setter Property="Opacity" Value="0"/>
+                    </Style>
+                    <Style Selector="Grid#FooterArea:pointerover Button.settingsBtn">
+                        <Setter Property="Opacity" Value="1"/>
+                    </Style>
+                </Grid.Styles>
+
+                <Button Classes="settingsBtn"
+                        Width="14" Height="14"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        ToolTip.Tip="{x:Static res:AppResources.TooltipMenu}">
+                    <Path Width="11" Height="11"
+                          Stretch="Uniform"
+                          Fill="{DynamicResource IconFg}"
+                          Data="{StaticResource MenuGeometry}"/>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="Top">
+                            <MenuItem Header="{x:Static res:AppResources.MenuHide}" Click="OnMenuHideClicked"/>
+                            <Separator/>
+                            <MenuItem Header="{x:Static res:AppResources.MenuClearShelf}" Click="OnMenuClearShelfClicked"/>
+                            <Separator/>
+                            <!-- Language サブメニュー：ヘッダー "Language" は日英共通リテラル。
+                                 開く度に SubmenuOpened ハンドラが現在値を IsChecked に反映する。
+                                 各項目の Tag は LanguageMode の名前文字列で、Click ハンドラが
+                                 Enum.TryParse で識別する。 -->
+                            <MenuItem Header="Language" SubmenuOpened="OnShelfLanguageMenuOpened">
+                                <MenuItem Header="{x:Static res:AppResources.LanguageAuto}"
+                                          Tag="Auto"
+                                          ToggleType="Radio"
+                                          Click="OnMenuLanguageClicked"/>
+                                <MenuItem Header="日本語"
+                                          Tag="Japanese"
+                                          ToggleType="Radio"
+                                          Click="OnMenuLanguageClicked"/>
+                                <MenuItem Header="English"
+                                          Tag="English"
+                                          ToggleType="Radio"
+                                          Click="OnMenuLanguageClicked"/>
+                            </MenuItem>
+                            <Separator/>
+                            <MenuItem Header="{x:Static res:AppResources.MenuAbout}" Click="OnMenuAboutClicked"/>
+                            <MenuItem Header="{x:Static res:AppResources.MenuPreferences}" Click="OnMenuPreferencesClicked"/>
+                            <Separator/>
+                            <MenuItem Header="{x:Static res:AppResources.MenuExit}" Click="OnMenuExitClicked"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <Button.Styles>
+                        <Style Selector="Button.settingsBtn:pointerover /template/ ContentPresenter">
+                            <Setter Property="Background" Value="Transparent"/>
+                        </Style>
+                        <Style Selector="Button.settingsBtn:pointerover Path">
+                            <Setter Property="Fill" Value="{DynamicResource IconFgHover}"/>
+                        </Style>
+                        <Style Selector="Button.settingsBtn:pressed /template/ ContentPresenter">
+                            <Setter Property="Background" Value="Transparent"/>
+                        </Style>
+                        <Style Selector="Button.settingsBtn:pressed Path">
+                            <Setter Property="Fill" Value="{DynamicResource IconFgPressed}"/>
+                        </Style>
+                    </Button.Styles>
+                </Button>
+            </Grid>
+
+        </Grid>
+    </Border>
+</Window>
