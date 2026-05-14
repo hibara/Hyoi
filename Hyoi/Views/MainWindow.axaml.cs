@@ -160,7 +160,11 @@ namespace Hyoi.Views
 
     private void OnDragEnter(object? sender, DragEventArgs e)
     {
-      if (e.Data.Contains(DataFormats.Files))
+      // ファイルドロップ（Explorer 等）に加え、ブラウザ URL バーからのドラッグ
+      // （CF_UNICODETEXT / DataFormats.Text）も受け付ける。
+      // テキストが URL かどうかは確定できないので、ここではエフェクトだけ Copy にしておき、
+      // 実際に URL として解釈可能かは OnDrop 時に判定する（URL でなければ単に無視）。
+      if (e.Data.Contains(DataFormats.Files) || e.Data.Contains(DataFormats.Text))
       {
         e.DragEffects = DragDropEffects.Copy;
         DropZone.Classes.Add("dragging");
@@ -183,8 +187,21 @@ namespace Hyoi.Views
       if (DataContext is not MainWindowViewModel vm)
         return;
 
+      // ファイルが含まれていればファイル経路を優先（ブラウザによっては .url 仮想ファイルと
+      // CF_UNICODETEXT を同時提供することもあるが、Avalonia は前者を読めないので
+      // 結果的にここを通るのは Explorer 由来の実ファイル）。
+      // ファイルが無く、テキストが URL であれば URL 経路にフォールバック。
       if (!e.Data.Contains(DataFormats.Files))
+      {
+        if (e.Data.Contains(DataFormats.Text))
+        {
+          var text = e.Data.GetText();
+          var url = Hyoi.Services.UrlShortcutCacheService.ExtractFirstUrl(text);
+          if (!string.IsNullOrEmpty(url))
+            vm.AddUrl(url);
+        }
         return;
+      }
 
       var files = e.Data.GetFiles();
       if (files is null)

@@ -15,6 +15,7 @@ namespace Hyoi.ViewModels
   {
     private readonly IShellIconService? _iconService;
     private readonly IShelfStorageService? _storageService;
+    private readonly UrlShortcutCacheService? _urlCacheService;
     private bool _isLoading;
 
     /// <summary>シェルフに表示される項目のコレクション。</summary>
@@ -47,10 +48,14 @@ namespace Hyoi.ViewModels
     {
     }
 
-    public MainWindowViewModel(IShellIconService iconService, IShelfStorageService storageService)
+    public MainWindowViewModel(
+      IShellIconService iconService,
+      IShelfStorageService storageService,
+      UrlShortcutCacheService urlCacheService)
     {
       _iconService = iconService;
       _storageService = storageService;
+      _urlCacheService = urlCacheService;
 
       LoadFromStorage();
 
@@ -85,6 +90,33 @@ namespace Hyoi.ViewModels
       // ロード中の Add イベントでは保存しない（無駄な書き込みを避ける）
       if (_isLoading)
         return;
+
+      // IsManagedTemp 項目（URL ショートカット等、Hyoi が実体化したファイル）が
+      // シェルフから外れたタイミングで実体ファイルを掃除する。
+      // 取り出しドラッグ後・× ボタン削除・並び替えに伴う一時的な Remove のいずれも
+      // 通るが、並び替えは Move イベントなので OldItems は来ない（実害なし）。
+      if (e.OldItems is not null)
+      {
+        foreach (var obj in e.OldItems)
+        {
+          if (obj is not ShelfItem item)
+            continue;
+          if (!item.IsManagedTemp)
+            continue;
+          foreach (var p in item.Paths)
+          {
+            try
+            {
+              if (File.Exists(p))
+                File.Delete(p);
+            }
+            catch
+            {
+              // ロック中・権限不足などは諦める（次回起動時の手動掃除に委ねる）
+            }
+          }
+        }
+      }
 
       _storageService?.Save(Items);
     }
@@ -164,6 +196,40 @@ namespace Hyoi.ViewModels
           continue;
         AddFile(p);
       }
+    }
+
+    /// <summary>
+    /// ブラウザ URL バー等から URL がドロップされたときの追加経路。
+    /// %LocalAppData%\Hyoi\UrlCache\ に `.url` を実体化し、そのパスを ShelfItem として登録する。
+    /// 同一 URL は決定的に同じファイル名になるので、既存パスとの照合で重複追加が自然に弾かれる。
+    /// IsManagedTemp=true を付けるため、シェルフから外れたら実体ファイルも掃除される。
+    /// </summary>
+    public void AddUrl(string url)
+    {
+      if (_urlCacheService is null)
+        return;
+
+      var path = _urlCacheService.CreateShortcut(url);
+      if (string.IsNullOrEmpty(path))
+        return;
+
+      // 既存と同一パス（＝同一 URL）ならスキップ
+      foreach (var existing in Items)
+      {
+        if (existing.IsGroup)
+          continue;
+        if (string.Equals(existing.Path, path, StringComparison.OrdinalIgnoreCase))
+          return;
+      }
+
+      var item = new ShelfItem
+      {
+        Paths = new List<string> { path },
+        DisplayName = UrlShortcutCacheService.BuildDisplayName(url),
+        Icon = _iconService?.GetIcon(path),
+        IsManagedTemp = true,
+      };
+      Items.Add(item);
     }
   }
 }

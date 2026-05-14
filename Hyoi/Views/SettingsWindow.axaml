@@ -1,38 +1,61 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:res="using:Hyoi.Resources"
+        xmlns:anim="https://github.com/whistyun/AnimatedImage.Avalonia"
         x:Class="Hyoi.Views.SettingsWindow"
         Icon="/Assets/hyoi.ico"
         Title="{x:Static res:AppResources.SettingsTitle}"
-        Width="480" Height="320"
+        Width="880" Height="580"
         WindowStartupLocation="CenterScreen"
         CanResize="False"
         ShowInTaskbar="False">
-  <Grid Margin="20" RowDefinitions="Auto,*,Auto">
-    <TextBlock Grid.Row="0"
-               Text="{x:Static res:AppResources.SettingsHeading}"
-               FontSize="16"
-               FontWeight="SemiBold"
-               Margin="0,0,0,12"/>
+  <!--
+    Windows 11 設定アプリ風のナビゲーション分割。
+    左：セクション選択（全般 / 振る舞い / 外観）の縦リスト
+    右：選択されたセクションの内容を表示する ContentControl 群（Grid で重ね、IsVisible で切替）
 
-    <!-- 設定本体。今後セクションが増えても縦に並べていくだけで済むよう ScrollViewer を内包。
-         セクションごとに小見出し + コントロール群、を 1 セットとして並べる構成。 -->
-    <ScrollViewer Grid.Row="1"
-                  HorizontalScrollBarVisibility="Disabled"
-                  VerticalScrollBarVisibility="Auto">
-      <StackPanel Spacing="20">
+    ContentControl を 3 枚スタックして IsVisible 切替にしているのは、
+    Carousel/TabControl を使うと「初回 Loaded 前に AnimatedSource が走り始める / 切替時に再ロードされる」など
+    APNG 再生の挙動が読みづらくなるため。3 枚すべてを最初に構築しておけば
+    タブ切替で APNG が再ロードされたり、レイアウト計算が遅延する懸念がなくなる。
+  -->
+  <Grid ColumnDefinitions="200,*">
+
+    <!-- ▼ 左ナビ ▼ -->
+    <Border Grid.Column="0"
+            Background="{DynamicResource SystemRegionBrush}">
+      <Grid RowDefinitions="Auto,*">
+        <TextBlock Grid.Row="0"
+                   Text="{x:Static res:AppResources.SettingsHeading}"
+                   FontSize="18"
+                   FontWeight="SemiBold"
+                   Margin="20,20,20,12"/>
+        <ListBox Grid.Row="1"
+                 Name="SectionList"
+                 Margin="8,0,8,12"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 SelectionChanged="OnSectionChanged">
+          <ListBoxItem Content="{x:Static res:AppResources.SettingsSectionGeneral}"/>
+          <ListBoxItem Content="{x:Static res:AppResources.SettingsSectionBehavior}"/>
+          <ListBoxItem Content="{x:Static res:AppResources.SettingsSectionAppearance}"/>
+        </ListBox>
+      </Grid>
+    </Border>
+
+    <!-- ▼ 右ペイン（コンテンツ） ▼ -->
+    <Grid Grid.Column="1" RowDefinitions="*,Auto">
+      <Grid Grid.Row="0" Margin="28,24,28,12">
 
         <!-- 全般 -->
-        <StackPanel Spacing="8">
+        <StackPanel Name="GeneralPanel" Spacing="14">
           <TextBlock Text="{x:Static res:AppResources.SettingsSectionGeneral}"
+                     FontSize="20"
                      FontWeight="SemiBold"
-                     Opacity="0.8"/>
+                     Margin="0,0,0,8"/>
           <CheckBox Name="RunAtLoginCheck"
                     Content="{x:Static res:AppResources.SettingsRunAtLogin}"
                     IsCheckedChanged="OnRunAtLoginChanged"/>
-          <!-- トレイ／タスクバー XOR：CheckBox の Content をスタックして主タイトル＋副題の
-               2 段にする（Windows 設定アプリの「タッチキーボードを表示」風）。
-               副題は Opacity 落としで補足説明だと分かるように。 -->
           <CheckBox Name="ShowTrayIconCheck"
                     IsCheckedChanged="OnShowTrayIconChanged">
             <StackPanel Spacing="2">
@@ -45,12 +68,13 @@
         </StackPanel>
 
         <!-- 振る舞い -->
-        <StackPanel Spacing="8">
+        <StackPanel Name="BehaviorPanel" Spacing="12" IsVisible="False">
           <TextBlock Text="{x:Static res:AppResources.SettingsSectionBehavior}"
+                     FontSize="20"
                      FontWeight="SemiBold"
-                     Opacity="0.8"/>
-          <!-- 表示タイミング：BehaviorMode enum の整数値（SnapOnDragStart=0, SnapOnProximity=1, FollowCursor=2）
-               を SelectedIndex にそのまま対応させる。並びを変えるなら enum 側も同期すること。 -->
+                     Margin="0,0,0,4"/>
+
+          <!-- 表示タイミング：BehaviorMode enum の整数値（0/1/2）を SelectedIndex に対応。 -->
           <Grid ColumnDefinitions="Auto,*">
             <TextBlock Grid.Column="0"
                        Text="{x:Static res:AppResources.SettingsShelfTiming}"
@@ -58,7 +82,7 @@
                        Margin="0,0,12,0"/>
             <ComboBox Grid.Column="1"
                       Name="ShelfTimingCombo"
-                      MinWidth="240"
+                      MinWidth="260"
                       HorizontalAlignment="Left"
                       SelectionChanged="OnShelfTimingChanged">
               <ComboBoxItem Content="{x:Static res:AppResources.ShelfTimingOnDragStart}"/>
@@ -66,17 +90,45 @@
               <ComboBoxItem Content="{x:Static res:AppResources.ShelfTimingFollowCursor}"/>
             </ComboBox>
           </Grid>
+
           <CheckBox Name="GroupMultipleFilesCheck"
                     Content="{x:Static res:AppResources.SettingsGroupMultipleFiles}"
                     IsCheckedChanged="OnGroupMultipleFilesChanged"/>
+
+          <!-- プレビュー：3 モード分の APNG を重ねて配置し、IsVisible で切替。
+               実寸 639×381。Border で 1px 枠を付けて「動画ペイン」感を出す。
+               AnimatedImage.Avalonia は IsVisible=False の Image については
+               再生コストがかからない実装（ロード自体は走るが描画パスはスキップ）。 -->
+          <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                  BorderThickness="1"
+                  CornerRadius="4"
+                  Width="639"
+                  Height="381"
+                  HorizontalAlignment="Left"
+                  Margin="0,8,0,0"
+                  ClipToBounds="True">
+            <Grid>
+              <Image Name="PreviewDragStart"
+                     Stretch="None"
+                     anim:ImageBehavior.AnimatedSource="avares://Hyoi/Assets/DragStart.apng"/>
+              <Image Name="PreviewNearShelf"
+                     Stretch="None"
+                     IsVisible="False"
+                     anim:ImageBehavior.AnimatedSource="avares://Hyoi/Assets/NearShelf.apng"/>
+              <Image Name="PreviewCursorPos"
+                     Stretch="None"
+                     IsVisible="False"
+                     anim:ImageBehavior.AnimatedSource="avares://Hyoi/Assets/CursorPos.apng"/>
+            </Grid>
+          </Border>
         </StackPanel>
 
-        <!-- 外観：Windows 設定アプリ準拠で、テーマは ComboBox 形式（Auto/Light/Dark）。
-             SelectedIndex は ThemeMode enum の整数値と一致させてある。 -->
-        <StackPanel Spacing="8">
+        <!-- 外観 -->
+        <StackPanel Name="AppearancePanel" Spacing="14" IsVisible="False">
           <TextBlock Text="{x:Static res:AppResources.SettingsSectionAppearance}"
+                     FontSize="20"
                      FontWeight="SemiBold"
-                     Opacity="0.8"/>
+                     Margin="0,0,0,8"/>
           <Grid ColumnDefinitions="Auto,*">
             <TextBlock Grid.Column="0"
                        Text="{x:Static res:AppResources.SettingsTheme}"
@@ -84,7 +136,7 @@
                        Margin="0,0,12,0"/>
             <ComboBox Grid.Column="1"
                       Name="ThemeCombo"
-                      MinWidth="200"
+                      MinWidth="220"
                       HorizontalAlignment="Left"
                       SelectionChanged="OnThemeChanged">
               <ComboBoxItem Content="{x:Static res:AppResources.ThemeAuto}"/>
@@ -93,17 +145,20 @@
             </ComboBox>
           </Grid>
         </StackPanel>
+      </Grid>
 
-      </StackPanel>
-    </ScrollViewer>
-
-    <StackPanel Grid.Row="2"
-                Orientation="Horizontal"
-                HorizontalAlignment="Right"
-                Margin="0,12,0,0">
-      <Button Content="{x:Static res:AppResources.ButtonClose}"
-              MinWidth="80"
-              Click="OnCloseClicked"/>
-    </StackPanel>
+      <!-- 閉じるボタン -->
+      <Border Grid.Row="1"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+              BorderThickness="0,1,0,0"
+              Padding="20,12">
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right">
+          <Button Content="{x:Static res:AppResources.ButtonClose}"
+                  MinWidth="80"
+                  Click="OnCloseClicked"/>
+        </StackPanel>
+      </Border>
+    </Grid>
   </Grid>
 </Window>

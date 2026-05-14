@@ -24,6 +24,7 @@ namespace Hyoi
     private IAppSettingsService? _settingsService;
     private ITaskbarStateService? _taskbarService;
     private IStartupRegistrationService? _startupService;
+    private SingleInstanceSignalService? _singleInstanceSignalService;
     private AppSettings _settings = new();
     private bool _isExiting;
 
@@ -64,6 +65,7 @@ namespace Hyoi
       {
         var iconService = new Win32ShellIconService();
         var storageService = new JsonShelfStorageService();
+        var urlCacheService = new UrlShortcutCacheService();
         // 設定は Program.Main で先読み済み（言語確定のため）。同インスタンスを再利用して
         // 二重 I/O を避ける。null フォールバックは設計上発生しないが念のため。
         _settingsService = Program.PreloadedSettingsService ?? new JsonAppSettingsService();
@@ -78,7 +80,7 @@ namespace Hyoi
         _startupService = new WindowsStartupRegistrationService();
         _startupService.Sync(_settings.RunAtLogin);
 
-        _mainViewModel = new MainWindowViewModel(iconService, storageService);
+        _mainViewModel = new MainWindowViewModel(iconService, storageService, urlCacheService);
         _mainWindow = new MainWindow
         {
           DataContext = _mainViewModel,
@@ -145,7 +147,19 @@ namespace Hyoi
         _dragWatcher.CursorMovedDuringDrag += OnGlobalCursorMovedDuringDrag;
         _dragWatcher.Start();
 
-        desktop.Exit += (_, _) => _dragWatcher?.Dispose();
+        // 二重起動シグナル受信サーバ：後発インスタンスからの接続を受けて Show() させる。
+        // Program.Main 側で既に「先客 = 自分」と確定しているのでサーバを名乗ってよい。
+        // パイプ作成は内部スレッドで非同期に始まるので、起動直後の極短いタイミングで
+        // 別プロセスが立ち上がるとシグナルが落ちる可能性はあるが、その場合でも
+        // 後発側は何もせず終了する（無害）。
+        _singleInstanceSignalService = new SingleInstanceSignalService();
+        _singleInstanceSignalService.StartServer(OnSecondInstanceActivateRequested);
+
+        desktop.Exit += (_, _) =>
+        {
+          _dragWatcher?.Dispose();
+          _singleInstanceSignalService?.Dispose();
+        };
       }
 
       base.OnFrameworkInitializationCompleted();
@@ -311,6 +325,17 @@ namespace Hyoi
 
     private void OnMainWindowClosing(object? sender, WindowClosingEventArgs e)
     {
+      // OS シャットダウン／ログオフ／アプリ全体のシャットダウン要求は絶対に妨げない。
+      // ここで e.Cancel = true にすると Windows から「このアプリがシャットダウンを
+      // 妨げています」と判定され、HungAppTimeout 経過後に強制終了ダイアログが出る。
+      // トレイ常駐の「× で閉じない」挙動は通常のユーザー操作 (WindowClose) のときだけ
+      // 適用すれば十分。
+      if (e.CloseReason is WindowCloseReason.OSShutdown
+                        or WindowCloseReason.ApplicationShutdown)
+      {
+        return;
+      }
+
       // 「×」ボタン／Alt+F4 はユーザーの明示操作 → ピン留め中でも強制的に隠す
       if (!_isExiting && _dockService is not null)
       {
@@ -325,6 +350,33 @@ namespace Hyoi
       // 「Hyoi を非表示にする」または シェルフ右上の ✕ を使う。
       // トグル方式は「× で消したのに次のクリックで再度消える」など意図と逆に動く場面があるため
       // やめた経緯がある。
+      _dockService?.Show();
+    }
+
+    /// <summary>
+    /// 二重起動された後発インスタンスからシグナルを受け取ったときの処理。
+    /// SingleInstanceSignalService の内部で Dispatcher.UIThread.Post 済みのため
+    /// ここは UI スレッド上で呼ばれる前提。IsPinned に関わらず表示する
+    /// （ユーザーが exe を再起動した動機は「見たい」のため）。
+    ///
+    /// 単に _dockService.Show() を呼ぶだけだと、以下のケースで画面に出てこない：
+    /// - Window.WindowState が Minimized に落ちている（タスクバーから最小化された等）
+    /// - 何らかの経路で Window.IsVisible=false になっている
+    /// ShelfDockService.Show() は Position 移動 + アニメだけを行うため、
+    /// Window 自体が hidden/minimized だと Position を visible 位置にしても画面に映らない。
+    /// そこで先に Window を「通常状態・可視・前面」に戻してから dock の Show を行う。
+    /// 各操作は idempotent なので副作用は無い。
+    /// </summary>
+    private void OnSecondInstanceActivateRequested()
+    {
+      if (_mainWindow is not null)
+      {
+        if (_mainWindow.WindowState == WindowState.Minimized)
+          _mainWindow.WindowState = WindowState.Normal;
+        _mainWindow.Show();
+        _mainWindow.Activate();
+      }
+
       _dockService?.Show();
     }
 

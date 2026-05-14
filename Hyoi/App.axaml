@@ -12,6 +12,13 @@
   
     <Application.Styles>
         <FluentTheme />
+        <!-- Fluent テーマの Button は HorizontalContentAlignment の既定が Left のため、
+             長めのボタン（MinWidth 指定など）でテキストが左寄りに見える。
+             プロジェクト共通で「ボタンの文字は中央」に統一する。
+             個別の Button で左寄せ等が必要になったら HorizontalContentAlignment を明示的に上書きすればよい。 -->
+        <Style Selector="Button">
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
     </Application.Styles>
 
     <TrayIcon.Icons>

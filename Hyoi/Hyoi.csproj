@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -15,14 +15,13 @@
     <Company>HiBARA Software, LLC</Company>
     <Authors>M.Hibara</Authors>
     <Copyright>Copyright © 2026 HiBARA Software, LLC</Copyright>
-    <Trademark></Trademark>
     <NeutralLanguage>ja-JP</NeutralLanguage>
 
     <!-- バージョン関係（3つの役割を区別） -->
-    <Version>1.0.0.0</Version>                       <!-- NuGet/InformationalVersion の元 -->
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>     <!-- ランタイムが見るバージョン -->
-    <FileVersion>1.0.0.0</FileVersion>             <!-- exeのプロパティに出るファイルVer -->
-    <InformationalVersion>1.0.0.0</InformationalVersion> <!-- 任意の文字列(例: 1.0.0-beta+sha.abc) -->
+    <Version>1.0.0.1</Version>                       <!-- NuGet/InformationalVersion の元 -->
+    <AssemblyVersion>1.0.0.1</AssemblyVersion>     <!-- ランタイムが見るバージョン -->
+    <FileVersion>1.0.0.1</FileVersion>             <!-- exeのプロパティに出るファイルVer -->
+    <InformationalVersion>1.0.0.1</InformationalVersion> <!-- 任意の文字列(例: 1.0.0-beta+sha.abc) -->
         
   </PropertyGroup>
 
@@ -33,6 +32,17 @@
          （Link で別名を付けることで avares://Hyoi/Assets/main-icon_64x64.png 等として参照可能になる）。 -->
     <AvaloniaResource Include="..\images\main-icon_64x64.png">
       <Link>Assets\main-icon_64x64.png</Link>
+    </AvaloniaResource>
+    <!-- 設定画面「振る舞い」セクションのプレビュー APNG。3 モード分。
+         物理パスはリポジトリ直下の images\ のまま、リソース URI 上は /Assets/<filename> に揃える。 -->
+    <AvaloniaResource Include="..\images\DragStart.apng">
+      <Link>Assets\DragStart.apng</Link>
+    </AvaloniaResource>
+    <AvaloniaResource Include="..\images\NearShelf.apng">
+      <Link>Assets\NearShelf.apng</Link>
+    </AvaloniaResource>
+    <AvaloniaResource Include="..\images\CursorPos.apng">
+      <Link>Assets\CursorPos.apng</Link>
     </AvaloniaResource>
   </ItemGroup>
 
@@ -51,5 +61,8 @@
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.1" />
     <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
+    <!-- 設定画面「振る舞い」プレビューで APNG を再生するため。
+         Image に対する添付プロパティ anim:ImageBehavior.AnimatedSource で動作する。 -->
+    <PackageReference Include="AnimatedImage.Avalonia" Version="2.1.4" />
   </ItemGroup>
 </Project>

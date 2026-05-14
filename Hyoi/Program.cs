@@ -22,14 +22,14 @@ namespace Hyoi
     /// <summary>
     /// 二重起動防止用 Mutex。プロセス生存期間中ずっと保持する必要があるので
     /// static フィールドに退避（GC で破棄されないように）。
-    /// 名前先頭の "Global\" は OS 全体スコープを意味し、
-    /// InnoSetup の AppMutex（Hyoi.SingleInstance / Global\Hyoi.SingleInstance）から
-    /// 同じ Mutex を観測できる。これにより「インストール時に起動中のアプリを
-    /// 終了してから続行」ダイアログが機能する。
-    /// SeCreateGlobalPrivilege が剥奪された制限環境では Global 作成が失敗するため、
-    /// その場合はフォールバック側（プレフィックスなし＝Local 名前空間）で作る。
-    /// InnoSetup 側はカンマ区切りで両方の名前を検査する設定にしてあるので、
-    /// どちらに転んでも AppMutex 検知は機能する。
+    /// 用途は「同一ユーザーセッションで Hyoi.exe を二重起動させない」こと。
+    /// 先客が既にいた場合、後発側は Named Pipe で先客に Show() を依頼して即終了する
+    /// （SingleInstanceSignalService 経由）。
+    /// 名前先頭の "Global\" は OS 全体スコープを意味する。SeCreateGlobalPrivilege が剥奪された
+    /// 制限環境では Global 作成が失敗するため、その場合は Local 名前空間でフォールバックする。
+    /// なお InnoSetup の AppMutex 連携は撤去済み（CloseApplications=yes へ移行）なので、
+    /// 現状この Mutex を外部プロセスから観測する利用者はいない。それでも Global\ を残しているのは
+    /// 将来の用途（外部ツールからの観測・別経路の起動制御）に備えるため。
     /// </summary>
     private const string SingleInstanceMutexName = @"Global\Hyoi.SingleInstance";
     private const string SingleInstanceMutexFallbackName = "Hyoi.SingleInstance";
@@ -44,11 +44,15 @@ namespace Hyoi
       // DLL プリロード攻撃対策。Avalonia の初期化より先に呼ぶ。
       SecurityHardening.Apply();
 
-      // 二重起動防止：先客がいれば黙って終了する。
-      // シェルフは元々トレイ常駐前提で「画面に出ていない時間が長い」設計のため、
-      // 既存プロセスを起こすところまではこの版では行わない（v1.1 以降で検討）。
+      // 二重起動防止：先客がいれば、その既存プロセスへ「表示してくれ」のシグナルを
+      // 送ってから即座に終了する。ユーザーが再度実行ファイルを起動した動機は大抵
+      // 「シェルフを画面に出したい」であり、無反応で終わると「起動に失敗した？」と
+      // 誤解されるため、Named Pipe IPC で先客に Show() させる経路を用意している。
+      // シグナル送信に失敗（先客が初期化途中でパイプ未起動など）しても黙って終了する：
+      // ユーザーは少し待って再度起動すればよい。
       if (!TryAcquireSingleInstanceMutex())
       {
+        SingleInstanceSignalService.TrySignalExistingInstance();
         return;
       }
 

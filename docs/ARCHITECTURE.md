@@ -7,6 +7,90 @@
 
 ## 設計判断の記録
 
+### インストーラーから起動中アプリを終了させる方式（AppMutex → CloseApplications）
+
+#### 旧方式：`AppMutex`
+
+`_installer/Hyoi.iss` で `AppMutex=Hyoi.SingleInstance,Global\Hyoi.SingleInstance` を指定し、
+インストーラーが Hyoi 側の Named Mutex の存在を検知すると「先にアプリを終了してください（Retry / Cancel）」
+ダイアログを出して **ユーザーに手動操作を強要** していた。
+
+問題点：
+
+- 操作が一段増える（タスクトレイ → 右クリック → 終了 → インストーラーへ戻る → Retry）
+- 「終了」した記憶がない場面で再表示されるとユーザーが混乱する
+- 標準的でない（Inno Setup の最近のテンプレは CloseApplications=yes を前提に組まれている）
+
+#### 新方式：`CloseApplications=yes`（Restart Manager 経由）
+
+InnoSetup 5.5.0 以降の標準仕組み。Restart Manager に問い合わせて「これからインストーラーが置き換える
+ファイル（Hyoi.exe）をロックしているプロセス」を列挙し、ユーザーに「自動でこれらを閉じてよいか？」と
+Yes/No で訊くダイアログを出す。Yes なら Restart Manager が `WM_QUERYENDSESSION` / `WM_ENDSESSION`
+（`ENDSESSION_CLOSEAPP` フラグ付き）を送ってクローズさせる。
+
+Hyoi 側で必要な協調動作：
+
+- `App.OnMainWindowClosing` は `WindowCloseReason.ApplicationShutdown` の場合 `e.Cancel = true` を
+  しないので、Restart Manager 経由のクローズはそのまま素通りしてプロセスが終わる。
+- 設定値は `JsonAppSettingsService.Save` が「変更時即時」書き出しなので、強制クローズしても
+  未保存ロスは発生しない（バッファされた状態が無い）。
+- シェルフ項目も同様に変更時即時書き出し（`JsonShelfStorageService`）。
+
+#### `RestartApplications=no` を付けた理由
+
+`RestartApplications=yes`（既定）にすると、Setup が閉じたアプリをインストール完了後に
+自動で再起動する。これは `[Run]` セクションの「インストール完了後に Hyoi を起動します」
+チェックボックスと **二重起動**になりうる（チェックボックスを ON のまま進めると Hyoi が二つ起動する形）。
+ユーザーの再起動意思はチェックボックスで明示してもらう方針なので、自動再起動は無効化する。
+
+#### `CloseApplicationsFilter=*.exe` を付けた理由
+
+既定は `*.exe,*.dll,*.chm`。Hyoi インストーラーは `Hyoi.exe` 1 個だけを置くため、`*.exe` に絞っても
+検知範囲は十分。他プロセスの誤検知（仮想 DLL ロックで巻き込まれる等の事故）を避ける目的。
+
+#### `Program.cs` の Mutex は撤去しない
+
+`Global\Hyoi.SingleInstance` Mutex は元々「AppMutex 連携」と「自身の二重起動防止」の二役だったが、
+AppMutex 連携が無くなった後も後者の用途で残す。`Global\` プレフィックスは外部プロセスから観測可能に
+する意図のもので、削っても二重起動防止としては機能する（Local だけで十分）。
+ただし将来「別の管理ツールから Hyoi の起動状態を観測したい」要件が出る可能性を見越し、撤去せず保留。
+
+---
+
+### 設定画面の構造（Windows 11 設定アプリ風 + APNG プレビュー）
+
+#### 採用したレイアウト
+
+- ウィンドウサイズ：880×580（リサイズ不可）
+- 左カラム 200px：`ListBox` でセクション選択（全般 / 振る舞い / 外観）
+- 右カラム：選択されたセクションのみ `IsVisible=true` になる 3 枚の `StackPanel` を重ねた構造
+
+#### なぜ TabControl / Carousel ではなく「3 枚の StackPanel + IsVisible 切替」か
+
+`AnimatedImage.Avalonia` の `anim:ImageBehavior.AnimatedSource` はビジュアルツリーへの装着時にデコードを開始する。
+TabControl の `ContentPresenter` はタブ未選択時に内容を破棄／再構築するため、
+タブを切り替えるたびに APNG が先頭フレームから再ロード・再生され、視覚的にカクつく。
+3 枚すべてを最初から構築・装着しておけば「初回 Loaded で 3 枚同時にデコード開始 → 以後は単に IsVisible を toggle するだけ」となり、
+モード切替時に「もう動いている」プレビューがそのまま現れる。
+
+APNG 1 枚あたり 60〜70 KB 程度なので、メモリ・CPU の同時保持コストは無視できる。
+
+#### プレビュー APNG の取り扱い
+
+- 物理パス：`images/{DragStart,NearShelf,CursorPos}.apng`（リポジトリ直下）
+- `Hyoi.csproj` で `AvaloniaResource` の `Link` 機能を使って `Assets\<name>.apng` に別名付け
+- XAML からは `avares://Hyoi/Assets/<name>.apng` で参照
+- 実寸：639×381（変則アスペクト、ユーザー側モニタ実測ベース）
+- モード対応：`SnapOnDragStart` → `DragStart.apng` / `SnapOnProximity` → `NearShelf.apng` / `FollowCursor` → `CursorPos.apng`
+
+#### `OnShelfTimingChanged` の `_suppressEvents` 扱い
+
+通常の設定値書き戻しは `_suppressEvents` 中は抑止するが、
+プレビュー画像の `IsVisible` 切替は初期表示時の Image 同期（Loaded 直後にコンボの値と一致させる）にも必要なので、
+`UpdateBehaviorPreview` の呼び出しだけは `_suppressEvents` チェック前に行う。
+
+---
+
 ### ドラッグ検知の二段構え
 
 #### 問題
@@ -220,6 +304,68 @@ else
 ```
 
 `TopSnapZoneRatio = 0.20`（上から 20%）。狭すぎる場合は 0.25〜0.30 に調整可能。
+
+---
+
+### 二重起動時の既存インスタンス活性化（IPC）
+
+#### 問題
+
+`Program.Main` で `Global\Hyoi.SingleInstance` Mutex により二重起動は防いでいたが、
+後発インスタンスが**黙って終了**するだけだった。ユーザーが exe をもう一度起動した動機は
+大抵「シェルフを画面に出したい」なのに無反応で終わるため「起動に失敗した？」と誤解される。
+（InnoSetup の AppMutex 検査は別問題なので Global 名前空間の Mutex 自体は維持する。）
+
+#### 採用：Named Pipe による単方向 IPC
+
+`Hyoi/Services/SingleInstanceSignalService.cs` を新設。
+
+- 先客：`App.OnFrameworkInitializationCompleted` で `StartServer(onActivateRequested)` を呼び、
+  バックグラウンドタスクで `NamedPipeServerStream` (`\\.\pipe\Hyoi.SingleInstance.Activate`) を
+  ループで作っては接続待ち。接続を 1 件受けたら 1 バイト読み捨て、`Dispatcher.UIThread.Post`
+  でコールバックを UI スレッドへマーシャル → `_dockService.Show()` を叩く。
+- 後発：`Program.Main` で `TryAcquireSingleInstanceMutex()` が false のとき、
+  静的メソッド `SingleInstanceSignalService.TrySignalExistingInstance()` で
+  クライアント接続 → `WriteByte(1)` → 即終了。タイムアウト 1000 ms。
+- Dispose は `desktop.Exit` で `_dragWatcher` と並べて呼ぶ。`CancellationToken` で
+  `WaitForConnectionAsync` を解いてループを抜けさせる。
+
+#### なぜ単方向プロトコルか
+
+「表示してくれ」以外のコマンドが当面想定されないため、プロトコルは「接続が来たら表示」だけ。
+パイプの中身は読み捨てる（将来コマンドを増やすなら拡張可能だが現状不要）。
+
+#### なぜ Local 名前空間か
+
+`Global\Hyoi.SingleInstance` Mutex は InnoSetup（管理者昇格セッション）からの観測が必要なので
+Global を使うが、シグナル送信は**同一ユーザーセッション内のみ**で十分（自分が自分に送るだけ）。
+パイプ名にプレフィックスを付けないことで規定の Local 名前空間
+（`\\.\pipe\Hyoi.SingleInstance.Activate`）になり、別ユーザーから到達しないため安全側。
+
+#### 起動順序の注意
+
+サーバ起動は `OnFrameworkInitializationCompleted` 内で `_dragWatcher.Start()` の後に行う。
+仮に起動直後の極短いタイミングで別プロセスが立ち上がりサーバ未起動でも、後発側の
+`Connect(1000ms)` は素直にタイムアウトして false を返し、後発は黙って終了する（無害）。
+
+#### Show の方針
+
+`OnMainWindowActivated` のような「IsPinned 時のみ反応」というガードはかけない：
+ユーザーが exe を能動的に再起動した以上、項目が空でもシェルフを見せるのがユーザー期待に近い。
+
+ただし `_dockService.Show()` だけだと **Window 自体が hidden / minimized 状態のとき
+画面に出てこない**。`ShelfDockService.Show()` は Position 移動とアニメしか行わないため、
+`Avalonia.Window.IsVisible == false` や `WindowState == Minimized` だと visible 位置に
+動かしても画面に何も映らない。OnMainWindowClosing で Cancel しているので通常は
+IsVisible=true のままだが、最小化など想定外の経路を考慮し、二重起動シグナル受信ハンドラ
+`OnSecondInstanceActivateRequested` では：
+
+1. `WindowState.Minimized` を `Normal` に戻す
+2. `Window.Show()` を呼ぶ（IsVisible=true の保険）
+3. `Window.Activate()` で前面化
+4. その後 `_dockService.Show()` で visible 位置へスライドイン
+
+の順に呼ぶ。各操作は idempotent なので副作用は無い。
 
 ---
 

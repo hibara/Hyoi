@@ -6,7 +6,8 @@ using Hyoi.Models;
 namespace Hyoi.Views
 {
   /// <summary>
-  /// 設定ダイアログ。各コントロールは Loaded 時に App から現在値を読み込み、
+  /// 設定ダイアログ。Windows 11 設定アプリ風の左ナビ + 右コンテンツ構成。
+  /// 各コントロールは Loaded 時に App から現在値を読み込み、
   /// 変更時はその場で AppSettings に書き戻し＋永続化する（即時反映）。
   /// 依存サービスは Application.Current を App にキャストして取り出す
   /// （プロジェクト方針：DI コンテナを使わず手動 wiring）。
@@ -44,11 +45,49 @@ namespace Hyoi.Views
         // 範囲外（永続化値が壊れている等）は安全側で 0 にフォールバック。
         var behaviorIdx = (int)app.Settings.Behavior;
         ShelfTimingCombo.SelectedIndex = (behaviorIdx >= 0 && behaviorIdx <= 2) ? behaviorIdx : 0;
+        UpdateBehaviorPreview(ShelfTimingCombo.SelectedIndex);
+
+        // 左ナビは「全般」既定。SectionChanged が走るが _suppressEvents で抑止される。
+        SectionList.SelectedIndex = 0;
+        UpdateSectionVisibility(0);
       }
       finally
       {
         _suppressEvents = false;
       }
+    }
+
+    /// <summary>
+    /// 左ナビの選択に応じて右ペインの 3 パネルを切替。
+    /// </summary>
+    private void OnSectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+      var idx = SectionList.SelectedIndex;
+      if (idx < 0)
+        return;
+      UpdateSectionVisibility(idx);
+    }
+
+    private void UpdateSectionVisibility(int idx)
+    {
+      // 0=全般, 1=振る舞い, 2=外観。順序は ListBoxItem の並びと一致。
+      GeneralPanel.IsVisible = idx == 0;
+      BehaviorPanel.IsVisible = idx == 1;
+      AppearancePanel.IsVisible = idx == 2;
+    }
+
+    /// <summary>
+    /// 振る舞いモードに対応するプレビュー APNG を選択。
+    /// 3 枚の Image を IsVisible で切替する方針（XAML 側でロード済みなので切替コストは無い）。
+    /// </summary>
+    private void UpdateBehaviorPreview(int idx)
+    {
+      // 0=SnapOnDragStart → DragStart.apng
+      // 1=SnapOnProximity → NearShelf.apng
+      // 2=FollowCursor    → CursorPos.apng
+      PreviewDragStart.IsVisible = idx == 0;
+      PreviewNearShelf.IsVisible = idx == 1;
+      PreviewCursorPos.IsVisible = idx == 2;
     }
 
     private void OnRunAtLoginChanged(object? sender, RoutedEventArgs e)
@@ -93,15 +132,16 @@ namespace Hyoi.Views
 
     private void OnShelfTimingChanged(object? sender, SelectionChangedEventArgs e)
     {
+      // プレビュー切替は _suppressEvents 中でも反映させたい（初期表示時の Image 同期のため）。
+      var idx = ShelfTimingCombo.SelectedIndex;
+      if (idx < 0 || idx > 2)
+        return;
+      UpdateBehaviorPreview(idx);
+
       if (_suppressEvents)
         return;
       var app = Application.Current as App;
       if (app is null)
-        return;
-
-      var idx = ShelfTimingCombo.SelectedIndex;
-      // 0=SnapOnDragStart, 1=SnapOnProximity, 2=FollowCursor。範囲外は無視。
-      if (idx < 0 || idx > 2)
         return;
 
       var mode = (BehaviorMode)idx;

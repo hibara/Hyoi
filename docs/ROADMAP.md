@@ -20,6 +20,54 @@
 - **何**：上端／下端にドックしたとき、シェルフを横長レイアウト（320×120、アイコンが横並び）にする
 - **実装**：`ShelfDockService.ApplyOrientationFor` で辺に応じてウィンドウサイズを書き換え、`OrientationChanged` を発火。`MainWindowViewModel.IsHorizontal` が `StackPanel.Orientation` とスクロールバー方向に伝搬する
 
+### カーソル位置にシェルフを表示（FollowCursor モード）
+
+- **ステータス**：実装済み
+- **何**：画面端ではなくマウスカーソル位置にシェルフを置く振る舞いモード。Yoink 本家の「フローティング」相当
+- **実装**：`BehaviorMode.FollowCursor`。`App.OnGlobalDragStarted` で `_dockService.ShowAt(x, y)` を呼んでカーソル近傍に配置。`SuspendSnap=true` でドック側のスナップロジックを抑止する。設定変更時は `App.ApplyBehavior` が即時切替を担当
+
+### 設定 UI（Windows 11 設定アプリ風）
+
+- **ステータス**：実装済み
+- **何**：左ナビ（全般 / 振る舞い / 外観）+ 右コンテンツの 2 カラム構成。振る舞いセクションでは 3 モード切替に連動して APNG プレビュー（639×381）が差し替わる
+- **実装**：`Views/SettingsWindow.axaml`。APNG 再生は NuGet `AnimatedImage.Avalonia` 2.1.4。プレビューは 3 枚同時装着 + `IsVisible` 切替で再ロードコストを回避
+
+### 外観テーマ切替（Auto / Light / Dark）
+
+- **ステータス**：実装済み
+- **何**：システム追従 / ライト / ダークの 3 択。即時反映（再起動不要）
+- **実装**：`ThemeMode` enum + `App.ApplyTheme` で `Application.RequestedThemeVariant` を切替。`{DynamicResource ...}` 参照のブラシが ThemeDictionaries の Light/Dark 側に一斉に切り替わる
+
+### 表示言語切替（Auto / 日本語 / English）
+
+- **ステータス**：実装済み
+- **何**：トレイメニューの Language サブメニューから選択。AppResources のフォールバックチェーンに依存するため反映には再起動が必要
+- **実装**：`LanguageMode` enum + `Program.ConfigureCulture` で `CultureInfo.CurrentUICulture` を確定 → `AppResources` 静的初期化に流れる。切替時は確認ダイアログ → 自プロセス再起動
+
+### 起動時自動実行（ログイン時起動）
+
+- **ステータス**：実装済み
+- **何**：「ログイン時に Hyoi を起動」スイッチ。設定 UI から ON/OFF
+- **実装**：`WindowsStartupRegistrationService` が `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` を読み書き。設定保存値と OS 実状態を `Sync` で揃える
+
+### 二重起動防止 + 後発インスタンスから先客を表示
+
+- **ステータス**：実装済み
+- **何**：exe を再度起動したとき先客のシェルフがスライドインする。Yoink と同様の挙動
+- **実装**：`Program.Main` で Named Mutex 取得 → 取得失敗時は Named Pipe で先客に `Show()` を依頼して終了。`SingleInstanceSignalService` 参照
+
+### URL ドロップ受信（方針 A：`.url` 実体化）
+
+- **ステータス**：実装済み
+- **何**：ブラウザ URL バーからの URL 文字列ドロップを `.url` ファイル化してシェルフに保持
+- **実装**：`UrlShortcutCacheService`（`%LocalAppData%\Hyoi\UrlCache\`）。`ShelfItem.IsManagedTemp=true` 付きで管理され、シェルフから外れたら実体ファイルも削除。詳細は [ISSUES.md](ISSUES.md) の「URL ドロップ受信の制約」参照
+
+### インストーラ整備
+
+- **ステータス**：実装済み
+- **何**：InnoSetup 製インストーラー。64bit モード強制、起動中アプリの自動クローズ（Restart Manager 連携）、旧 32bit 版からの自動移行に対応
+- **実装**：`_installer/Hyoi.iss`。`[Code]` の `InitializeSetup` で `HKLM32` 配下の旧 Uninstall エントリを検知し、見つかれば旧アンインストーラーを silent 実行してから本体インストールへ進む
+
 ---
 
 ## 延期された機能
@@ -37,12 +85,6 @@
 - **何**：シェルフの複数項目を選択して一括で Explorer 等にドラッグ
 - **延期理由**：UI（複数選択）と DragDrop の `IStorageItem[]` 構築の両方を整備する必要がある
 
-### ファイルドロップ位置でシェルフを表示
-
-- **ステータス**：未着手
-- **何**：別途設定モードとして、ファイルをドラッグしたときに「画面端」ではなく「マウスカーソル位置」にシェルフを出す
-- **延期理由**：仕様の整理が未完了。ユーザーが将来仕様として挙げていた
-
 ### App Bar フル登録（`ABM_NEW`）
 
 - **ステータス**：未着手
@@ -55,15 +97,11 @@
 - **何**：現在は `Window.PositionChanged` の 300ms デバウンスでドラッグ終了を検出。Win32 `WM_EXITSIZEMOVE` をフックすればより厳密に
 - **延期理由**：ウィンドウサブクラス化の実装コスト。デバウンスで実用上問題なし
 
----
+### 仮想ファイル経路での URL 受信
 
-## クリーンアップ候補
-
-### `IGlobalMouseService` / `Win32GlobalMouseService` の削除
-
-- **ステータス**：候補
-- **何**：旧設計の名残ファイル。現在は `Win32DragWatcherService` に置き換えられて完全に未使用
-- **メモ**：依存ゼロを確認済み。バックアップを取って削除可能
+- **ステータス**：未着手
+- **何**：現状の URL ドロップは `DataFormats.Text` 経由でホスト名ベースの `.url` 名を付けている。Yoink 本家のように「ブラウザのページタイトルをファイル名にする」には `CFSTR_FILEDESCRIPTORW` / `CFSTR_FILECONTENTS`（仮想ファイル）受信が必要
+- **延期理由**：Avalonia 11 の `IDataObject` 経由では仮想ファイルが読めず、Win32 `IDataObject` 直叩きを書く必要がある
 
 ---
 
@@ -103,10 +141,6 @@
 - シェルフ内アイテムの並び替え（ドラッグ＆ドロップ）
 - アイテムのお気に入り機能（消えにくくする）
 - 複数のシェルフを切り替える「タブ」機能
-- 設定 UI（現状はファイル直編集）
-- 起動時自動実行（スタートアップ登録）
-- インストーラ整備
-- ダークモード／ライトモードの切り替え
 - アクセシビリティ対応（スクリーンリーダー対応・キーボード操作）
 - シェルフ項目への名前付けタグ
 - ファイルプレビュー（画像・テキスト）
